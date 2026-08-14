@@ -24,6 +24,24 @@ describe('required-companion', () => {
           code: 'export const Orphan = () => null;',
           options: [[{ files: '**/*.ts', companion: 'stories.tsx' }]],
         },
+        {
+          // `contains` doesn't match, so the entry is skipped entirely.
+          filename: path.join(fixturesDir, 'Orphan.tsx'),
+          code: 'export const Orphan = () => null;',
+          options: [[{ files: '**/*.tsx', companion: 'stories.tsx', contains: '@storybook' }]],
+        },
+        {
+          // `exceptContains` matches, so the file is excluded from the rule.
+          filename: path.join(fixturesDir, 'Orphan.tsx'),
+          code: '// no-companion\nexport const Orphan = () => null;',
+          options: [[{ files: '**/*.tsx', companion: 'stories.tsx', exceptContains: 'no-companion' }]],
+        },
+        {
+          // `exceptContains` regex matches, so the file is excluded from the rule.
+          filename: path.join(fixturesDir, 'Orphan.tsx'),
+          code: '// eslint-disable-next-line\nexport const Orphan = () => null;',
+          options: [[{ files: '**/*.tsx', companion: 'stories.tsx', exceptContains: '/eslint-disable/' }]],
+        },
       ],
       invalid: [
         {
@@ -40,6 +58,20 @@ describe('required-companion', () => {
             { messageId: 'missingCompanion' },
             { messageId: 'missingCompanion' },
           ],
+        },
+        {
+          // `contains` matches, so the entry applies.
+          filename: path.join(fixturesDir, 'Orphan.tsx'),
+          code: '// @storybook\nexport const Orphan = () => null;',
+          options: [[{ files: '**/*.tsx', companion: 'stories.tsx', contains: '@storybook' }]],
+          errors: [{ messageId: 'missingCompanion' }],
+        },
+        {
+          // `exceptContains` doesn't match, so the entry still applies.
+          filename: path.join(fixturesDir, 'Orphan.tsx'),
+          code: 'export const Orphan = () => null;',
+          options: [[{ files: '**/*.tsx', companion: 'stories.tsx', exceptContains: 'no-companion' }]],
+          errors: [{ messageId: 'missingCompanion' }],
         },
       ],
     });

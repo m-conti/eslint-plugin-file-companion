@@ -44,6 +44,8 @@ next to it, otherwise the rule reports an error.
 type RequiredCompanionEntry = {
   files: string | string[];   // glob pattern(s) matched against the file path
   companion: string | string[]; // suffix(es) appended to the file's base name
+  contains?: string | string[]; // only apply if the file's content matches one of these
+  exceptContains?: string | string[]; // skip the file if its content matches one of these
 };
 ```
 
@@ -53,6 +55,11 @@ type RequiredCompanionEntry = {
 - `companion` — one or more suffixes. For a file `Button.tsx` and companion
   `stories.tsx`, the plugin checks for `Button.stories.tsx` in the same
   directory. All listed companions are required.
+- `contains` — one or more plain strings or regex patterns (written as
+  `/pattern/flags`, e.g. `/export default/`). If provided, the entry only
+  applies to files whose content matches at least one of them.
+- `exceptContains` — same syntax as `contains`, but the entry is skipped for
+  files whose content matches at least one of them.
 
 Multiple entries can be provided to apply different companion requirements
 to different sets of files.

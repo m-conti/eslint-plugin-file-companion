@@ -6,6 +6,8 @@ import { minimatch } from 'minimatch';
 export type RequiredCompanionEntry = {
   files: string | string[];
   companion: string | string[];
+  contains?: string | string[];
+  exceptContains?: string | string[];
 };
 
 export type RequiredCompanionOptions = [RequiredCompanionEntry[]?];
@@ -19,6 +21,26 @@ function matchesAnyPattern(relativePath: string, patterns: string[]): boolean {
   return patterns.some((pattern) => minimatch(relativePath, pattern, { dot: true }));
 }
 
+// A pattern wrapped in slashes (optionally with trailing flags), e.g. "/foo\\d+/i", is treated as a regex.
+function parseRegexPattern(pattern: string): RegExp | null {
+  const match = /^\/(.+)\/([a-z]*)$/.exec(pattern);
+  if (!match) return null;
+  try {
+    return new RegExp(match[1], match[2]);
+  } catch {
+    return null;
+  }
+}
+
+function contentMatchesPattern(text: string, pattern: string): boolean {
+  const regex = parseRegexPattern(pattern);
+  return regex ? regex.test(text) : text.includes(pattern);
+}
+
+function matchesAnyContent(text: string, patterns: string[]): boolean {
+  return patterns.some((pattern) => contentMatchesPattern(text, pattern));
+}
+
 const entrySchema = {
   type: 'object',
   properties: {
@@ -29,6 +51,18 @@ const entrySchema = {
       ],
     },
     companion: {
+      oneOf: [
+        { type: 'string' },
+        { type: 'array', items: { type: 'string' }, minItems: 1 },
+      ],
+    },
+    contains: {
+      oneOf: [
+        { type: 'string' },
+        { type: 'array', items: { type: 'string' }, minItems: 1 },
+      ],
+    },
+    exceptContains: {
       oneOf: [
         { type: 'string' },
         { type: 'array', items: { type: 'string' }, minItems: 1 },
@@ -75,10 +109,21 @@ const rule: Rule.RuleModule = {
     const cwd = context.cwd ?? process.cwd();
     const relativePath = relative(cwd, filename);
     const { dir, name } = parse(filename);
+    const sourceText = context.sourceCode?.text ?? context.getSourceCode().getText();
 
     for (const entry of entries) {
       const filePatterns = toArray(entry.files);
       if (!matchesAnyPattern(relativePath, filePatterns)) {
+        continue;
+      }
+
+      const containsPatterns = toArray(entry.contains);
+      if (containsPatterns.length > 0 && !matchesAnyContent(sourceText, containsPatterns)) {
+        continue;
+      }
+
+      const exceptContainsPatterns = toArray(entry.exceptContains);
+      if (exceptContainsPatterns.length > 0 && matchesAnyContent(sourceText, exceptContainsPatterns)) {
         continue;
       }
 
